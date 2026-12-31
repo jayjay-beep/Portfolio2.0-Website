@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -9,245 +9,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet">
-    <link rel="preload" as="style" href="http://127.0.0.1:8000/build/assets/app-BU44jA-Q.css" /><link rel="modulepreload" as="script" href="http://127.0.0.1:8000/build/assets/app-BhiwZTix.js" /><link rel="stylesheet" href="http://127.0.0.1:8000/build/assets/app-BU44jA-Q.css" /><script type="module" src="http://127.0.0.1:8000/build/assets/app-BhiwZTix.js"></script><script id="browser-logger-active">
-(function() {
-    const ENDPOINT = 'http://127.0.0.1:8000/_boost/browser-logs';
-    const logQueue = [];
-    let flushTimeout = null;
-    const captureTypes = ["error","warning","info","log","debug","table"];
-
-    console.log('🔍 Browser logger active (MCP server detected). Posting to: ' + ENDPOINT);
-
-    // Store original console methods
-    const originalConsole = {
-        log: console.log,
-        debug: console.debug,
-        info: console.info,
-        error: console.error,
-        warn: console.warn,
-        table: console.table
-    };
-
-    // Walk own enumerable keys so JSON.stringify cannot auto-invoke a proxy fake toJSON (e.g. Livewire's `$wire`) and fire a real request.
-    function toSafeValue(value, seen) {
-        if (value === null || typeof value !== 'object') {
-            return value;
-        }
-        if (value instanceof Error) {
-            return { name: value.name, message: value.message, stack: value.stack };
-        }
-        // Date has no own enumerable keys, so the walk below would collapse it to {}.
-        if (value instanceof Date) {
-            return value.toISOString();
-        }
-        if (seen.has(value)) {
-            return '[Circular]';
-        }
-        seen.add(value);
-        if (Array.isArray(value)) {
-            return value.map((item) => toSafeValue(item, seen));
-        }
-        const plain = {};
-        for (const key of Object.keys(value)) {
-            if (key === 'toJSON') continue;
-            try {
-                plain[key] = toSafeValue(value[key], seen);
-            } catch (e) {
-                plain[key] = '[Unreadable]';
-            }
-        }
-        return plain;
-    }
-
-    // Helper to safely stringify values
-    function safeStringify(obj) {
-        return JSON.stringify(toSafeValue(obj, new WeakSet()));
-    }
-
-    // Normalize log type for consistency (e.g., 'warn' to 'warning')
-    function normalizeType(type) {
-        return type === 'warn' ? 'warning' : type;
-    }
-
-    // Determine if a log type should be captured based on configured levels
-    function shouldCapture(type) {
-        return captureTypes.includes(normalizeType(type));
-    }
-
-    // Batch and send logs
-    function flushLogs() {
-        if (logQueue.length === 0) return;
-
-        const batch = logQueue.splice(0, logQueue.length);
-
-        fetch(ENDPOINT, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify({ logs: batch })
-        }).catch(err => {
-            // Silently fail to avoid infinite loops
-            originalConsole.error('Failed to send logs:', err);
-        });
-    }
-
-    // Debounced flush (100ms)
-    function scheduleFlush() {
-        if (flushTimeout) clearTimeout(flushTimeout);
-        flushTimeout = setTimeout(flushLogs, 100);
-    }
-
-    // Intercept console methods
-    ['log', 'debug', 'info', 'error', 'warn', 'table'].forEach(method => {
-        console[method] = function(...args) {
-            // Call original method
-            originalConsole[method].apply(console, args);
-
-            // Capture log data
-            try {
-                if (!shouldCapture(method)) {
-                    return;
-                }
-
-                logQueue.push({
-                    type: method,
-                    timestamp: new Date().toISOString(),
-                    data: args.map(arg => {
-                        try {
-                            return typeof arg === 'object' ? JSON.parse(safeStringify(arg)) : arg;
-                        } catch (e) {
-                            return String(arg);
-                        }
-                    }),
-                    url: window.location.href,
-                    userAgent: navigator.userAgent
-                });
-
-                scheduleFlush();
-            } catch (e) {
-                // Fail silently
-            }
-        };
-    });
-
-    // Global error handlers for uncaught errors
-    const originalOnError = window.onerror;
-    window.onerror = function boostErrorHandler(errorMsg, url, lineNumber, colNumber, error) {
-        try {
-            if (shouldCapture('error')) {
-                logQueue.push({
-                    type: 'uncaught_error',
-                    timestamp: new Date().toISOString(),
-                    data: [{
-                        message: errorMsg,
-                        filename: url,
-                        lineno: lineNumber,
-                        colno: colNumber,
-                        error: error ? {
-                            name: error.name,
-                            message: error.message,
-                            stack: error.stack
-                        } : null
-                    }],
-                    url: window.location.href,
-                    userAgent: navigator.userAgent
-                });
-
-                scheduleFlush();
-            }
-
-        } catch (e) {
-            // Fail silently
-        }
-
-        // Call original handler if it exists
-        if (originalOnError && typeof originalOnError === 'function') {
-            return originalOnError(errorMsg, url, lineNumber, colNumber, error);
-        }
-
-        // Let the error continue to propagate
-        return false;
-    }
-    window.addEventListener('error', (event) => {
-        try {
-            if (!shouldCapture('error')) {
-                return false;
-            }
-
-            logQueue.push({
-                type: 'window_error',
-                timestamp: new Date().toISOString(),
-                data: [{
-                    message: event.message,
-                    filename: event.filename,
-                    lineno: event.lineno,
-                    colno: event.colno,
-                    error: event.error ? {
-                        name: event.error.name,
-                        message: event.error.message,
-                        stack: event.error.stack
-                    } : null
-                }],
-                url: window.location.href,
-                userAgent: navigator.userAgent
-            });
-
-            scheduleFlush();
-        } catch (e) {
-            // Fail silently
-        }
-
-        // Let the error continue to propagate
-        return false;
-    });
-    window.addEventListener('unhandledrejection', (event) => {
-        try {
-            if (!shouldCapture('error')) {
-                return false;
-            }
-
-            logQueue.push({
-                type: 'error',
-                timestamp: new Date().toISOString(),
-                data: [{
-                    message: 'Unhandled Promise Rejection',
-                    reason: toSafeValue(event.reason, new WeakSet())
-                }],
-                url: window.location.href,
-                userAgent: navigator.userAgent
-            });
-
-            scheduleFlush();
-        } catch (e) {
-            // Fail silently
-        }
-
-        // Let the rejection continue to propagate
-        return false;
-    });
-
-    // Flush on page unload
-    window.addEventListener('beforeunload', () => {
-        if (logQueue.length > 0) {
-            navigator.sendBeacon(ENDPOINT, JSON.stringify({ logs: logQueue }));
-        }
-    });
-})();
-</script>
+    <link rel="preload" as="style" href="/build/assets/app-BU44jA-Q.css" /><link rel="modulepreload" as="script" href="/build/assets/app-BhiwZTix.js" /><link rel="stylesheet" href="/build/assets/app-BU44jA-Q.css" /><script type="module" src="/build/assets/app-BhiwZTix.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header"><div class="shell nav-shell">
-    <a class="brand" href="http://127.0.0.1:8000" aria-label="Ajay Pascual home"><span class="brand-mark">a<span>✳</span></span><span class="brand-word">AJAY PASCUAL<span>VIDEO EDITOR · STORYTELLER</span></span></a>
+    <a class="brand" href="" aria-label="Ajay Pascual home"><span class="brand-mark">a<span>✳</span></span><span class="brand-word">AJAY PASCUAL<span>VIDEO EDITOR · STORYTELLER</span></span></a>
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span class="sr-only">Toggle navigation</span></button>
-    <nav class="main-nav" id="main-nav" aria-label="Main navigation"><a class="is-active" href="http://127.0.0.1:8000/work">Work</a><a class="" href="http://127.0.0.1:8000/about">About</a><a class="" href="http://127.0.0.1:8000/contact">Contact</a><a class="nav-cta" href="http://127.0.0.1:8000/contact">Let's talk <span aria-hidden="true">↗</span></a></nav>
+    <nav class="main-nav" id="main-nav" aria-label="Main navigation"><a class="is-active" href="/work">Work</a><a class="" href="/about">About</a><a class="" href="/contact">Contact</a><a class="nav-cta" href="/contact">Let's talk <span aria-hidden="true">↗</span></a></nav>
 </div></header>
 <div id="main-content"><main class="shell page-main"><section class="page-intro"><p class="eyebrow">The portfolio</p><h1>Work with a<br><span class="serif-accent">point of view.</span></h1><p>Different briefs, different worlds. The same care in every frame.</p></section>
     <div class="filter-bar" aria-label="Filter projects"><button class="filter-button is-active" type="button" data-filter="all">All work <span>2</span></button><button class="filter-button" type="button" data-filter="motion graphics">Motion Graphics</button><button class="filter-button" type="button" data-filter="documentary">Documentary</button></div>
     <div class="project-grid project-grid-large"> <article class="project-card" data-category="motion graphics">
-    <a class="project-card-link" href="http://127.0.0.1:8000/work/motion-graphics" aria-label="View project: Motion Graphics">
+    <a class="project-card-link" href="/work/motion-graphics" aria-label="View project: Motion Graphics">
         <div class="project-art art-sunday" style="--project-accent: #d46b45">
             <span class="art-kicker">MOTION GRAPHICS</span><span class="art-display">MOTION<br />
 DESIGN.</span><span class="art-index">GC / 13</span>            <span class="art-open" aria-hidden="true">↗</span>
@@ -257,7 +31,7 @@ DESIGN.</span><span class="art-index">GC / 13</span>            <span class="art
     </a>
 </article>
   <article class="project-card" data-category="documentary">
-    <a class="project-card-link" href="http://127.0.0.1:8000/work/quick-cuts" aria-label="View project: Quick Cuts">
+    <a class="project-card-link" href="/work/quick-cuts" aria-label="View project: Quick Cuts">
         <div class="project-art art-journey" style="--project-accent: #69857c">
             <span class="art-kicker">TRAVEL / RECAP</span><span class="art-display">QUICK<br />
 CUTS.</span><span class="art-index">GC / 14</span>            <span class="art-open" aria-hidden="true">↗</span>
@@ -267,9 +41,9 @@ CUTS.</span><span class="art-index">GC / 14</span>            <span class="art-o
     </a>
 </article>
  </div>
-    <section class="work-cta"><p class="eyebrow">Your project could be next</p><h2>Let's find the<br><span class="serif-accent">right rhythm.</span></h2><a class="button button-primary" href="http://127.0.0.1:8000/contact">Tell me what you're making <span aria-hidden="true">↗</span></a></section>
+    <section class="work-cta"><p class="eyebrow">Your project could be next</p><h2>Let's find the<br><span class="serif-accent">right rhythm.</span></h2><a class="button button-primary" href="/contact">Tell me what you're making <span aria-hidden="true">↗</span></a></section>
 </main>
 </div>
-<footer class="site-footer"><div class="shell footer-main"><a class="brand footer-brand" href="http://127.0.0.1:8000"><span class="brand-mark">a<span>✳</span></span><span class="brand-word">AJAY PASCUAL<span>VIDEO EDITOR · STORYTELLER</span></span></a><div class="footer-note">Thoughtful edits for<br>stories worth sharing.</div><div class="footer-links"><a href="http://127.0.0.1:8000/work">Work</a><a href="http://127.0.0.1:8000/about">About</a><a href="http://127.0.0.1:8000/contact">Contact</a></div><a class="footer-top" href="#main-content">BACK TO TOP ↑</a></div><div class="shell footer-bottom"><span>© 2026 AJAY PASCUAL</span><span>BASED IN THE PHILIPPINES · WORKING EVERYWHERE</span></div></footer>
+<footer class="site-footer"><div class="shell footer-main"><a class="brand footer-brand" href=""><span class="brand-mark">a<span>✳</span></span><span class="brand-word">AJAY PASCUAL<span>VIDEO EDITOR · STORYTELLER</span></span></a><div class="footer-note">Thoughtful edits for<br>stories worth sharing.</div><div class="footer-links"><a href="/work">Work</a><a href="/about">About</a><a href="/contact">Contact</a></div><a class="footer-top" href="#main-content">BACK TO TOP ↑</a></div><div class="shell footer-bottom"><span>© 2026 AJAY PASCUAL</span><span>BASED IN THE PHILIPPINES · WORKING EVERYWHERE</span></div></footer>
 </body>
 </html>
