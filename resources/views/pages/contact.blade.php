@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Contact Ajay')
 @section('content')
-<main class="shell page-main contact-page"><section class="contact-layout"><div class="contact-intro"><p class="eyebrow">The start of something good</p><h1>Let's make a<br><span class="serif-accent">little movie.</span></h1><p>Share what you're working on—even if it's still just an idea. I'm Ajay, and I'll get back to you as soon as I can.</p><div class="contact-note"><span class="status-dot"></span> Freelance video editor · Open to projects</div><div class="contact-direct"><span>OR REACH ME DIRECTLY</span><a href="tel:09753802781">0975 380 2781</a><a href="mailto:ajaypascual2006@gmail.com">ajaypascual2006@gmail.com</a></div></div>
+<main class="shell page-main contact-page"><section class="contact-layout"><div class="contact-intro"><p class="eyebrow">The start of something good</p><h1>Let's make a<br><span class="serif-accent">little movie.</span></h1><p>Share what you're working on—even if it's still just an idea. I'm Ajay, and I'll get back to you as soon as I can.</p><div class="contact-note"><span class="status-dot"></span> Freelance video editor · Open to projects</div><div class="contact-direct"><span>OR REACH ME DIRECTLY</span><a class="contact-detail" href="tel:09753802781"><span>PHONE</span><strong>0975 380 2781</strong><b aria-hidden="true">↗</b></a><a class="contact-detail" href="mailto:ajaypascual2006@gmail.com"><span>GMAIL</span><strong>ajaypascual2006@gmail.com</strong><b aria-hidden="true">↗</b></a></div></div>
     <div class="contact-form-wrap">
         @if (session('success'))
             <div class="notice notice-success" role="status">{{ session('success') }}</div>
